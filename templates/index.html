@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Text to SQL</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+    header { background: #1e293b; padding: 1.5rem 2rem; border-bottom: 1px solid #334155; }
+    header h1 { font-size: 1.8rem; color: #38bdf8; }
+    header p { color: #94a3b8; margin-top: 0.25rem; }
+    .container { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+    .card { background: #1e293b; border-radius: 12px; padding: 2rem; margin-bottom: 1.5rem; border: 1px solid #334155; }
+    label { display: block; margin-bottom: 0.5rem; color: #94a3b8; font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    textarea { width: 100%; background: #0f172a; border: 1px solid #475569; border-radius: 8px; padding: 1rem; color: #e2e8f0; font-size: 1rem; resize: vertical; min-height: 100px; outline: none; transition: border-color 0.2s; }
+    textarea:focus { border-color: #38bdf8; }
+    button { margin-top: 1rem; background: #0ea5e9; color: white; border: none; padding: 0.75rem 2rem; border-radius: 8px; font-size: 1rem; cursor: pointer; transition: background 0.2s; }
+    button:hover { background: #0284c7; }
+    .result-box { display: none; margin-top: 1.5rem; }
+    .sql-output { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 1.25rem; font-family: 'Courier New', monospace; font-size: 1rem; color: #a5f3fc; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+    .copy-btn { margin-top: 0.75rem; background: #334155; font-size: 0.85rem; padding: 0.5rem 1rem; }
+    .copy-btn:hover { background: #475569; }
+    .schema-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+    .schema-table { background: #0f172a; border-radius: 8px; padding: 1rem; border: 1px solid #334155; }
+    .schema-table h4 { color: #38bdf8; margin-bottom: 0.5rem; font-size: 0.9rem; }
+    .schema-table ul { list-style: none; }
+    .schema-table li { color: #94a3b8; font-size: 0.85rem; padding: 0.15rem 0; }
+    .schema-table li::before { content: "• "; color: #475569; }
+    .examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+    .example-chip { background: #0f172a; border: 1px solid #475569; border-radius: 20px; padding: 0.4rem 0.9rem; font-size: 0.8rem; color: #94a3b8; cursor: pointer; transition: all 0.2s; }
+    .example-chip:hover { border-color: #38bdf8; color: #38bdf8; }
+    .badge { display: inline-block; background: #0ea5e9; color: white; font-size: 0.7rem; padding: 0.2rem 0.5rem; border-radius: 4px; margin-left: 0.5rem; vertical-align: middle; }
+    footer { text-align: center; color: #475569; padding: 2rem; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚡ Text to SQL</h1>
+    <p>Convert natural language queries into SQL statements instantly</p>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <label>Your Query</label>
+      <textarea id="queryInput" placeholder="e.g. Show me all employees in the Engineering department with salary greater than 80000"></textarea>
+      <div class="examples">
+        <span class="example-chip" onclick="setExample(this)">Show all employees</span>
+        <span class="example-chip" onclick="setExample(this)">Count employees in Sales department</span>
+        <span class="example-chip" onclick="setExample(this)">Top 5 highest salary employees</span>
+        <span class="example-chip" onclick="setExample(this)">Average salary of all employees</span>
+        <span class="example-chip" onclick="setExample(this)">Show orders with status completed</span>
+        <span class="example-chip" onclick="setExample(this)">Total amount of all orders</span>
+        <span class="example-chip" onclick="setExample(this)">Products with price less than 100</span>
+      </div>
+      <button onclick="convert()">Convert to SQL</button>
+    </div>
+
+    <div class="result-box card" id="resultBox">
+      <label>Generated SQL <span class="badge">AUTO-GENERATED</span></label>
+      <div class="sql-output" id="sqlOutput"></div>
+      <button class="copy-btn" onclick="copySQL()">Copy SQL</button>
+    </div>
+
+    <div class="card">
+      <label>Available Schema</label>
+      <div class="schema-grid">
+        {% for table, cols in schema.items() %}
+        <div class="schema-table">
+          <h4>{{ table }}</h4>
+          <ul>{% for col in cols %}<li>{{ col }}</li>{% endfor %}</ul>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <footer>Built with FastAPI &amp; Python · Text to SQL Demo</footer>
+
+  <script>
+    async function convert() {
+      const text = document.getElementById('queryInput').value.trim();
+      if (!text) return;
+      const res = await fetch('/convert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const data = await res.json();
+      document.getElementById('sqlOutput').textContent = data.sql;
+      document.getElementById('resultBox').style.display = 'block';
+    }
+
+    function setExample(el) {
+      document.getElementById('queryInput').value = el.textContent;
+    }
+
+    function copySQL() {
+      const text = document.getElementById('sqlOutput').textContent;
+      navigator.clipboard.writeText(text);
+    }
+
+    document.getElementById('queryInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.ctrlKey) convert();
+    });
+  </script>
+</body>
+</html>
